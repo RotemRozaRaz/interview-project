@@ -1,146 +1,206 @@
 # Notes API — Authentication & Foundations
 
-## Overview
-This project implements a **secure authentication layer** and the **foundations for a notes management system** using **FastAPI**, **SQLAlchemy**, and **PostgreSQL**.
-
-The work was done under **strict time constraints**, with a deliberate focus on correctness, security, and clean architecture over feature breadth.
+A **FastAPI** backend with secure authentication and the foundations for a notes management system. Built with **SQLAlchemy**, **PostgreSQL**, and **Docker**.
 
 ---
 
 ## Tech Stack
-- **FastAPI** — REST API framework  
-- **SQLAlchemy (2.x)** — ORM  
-- **PostgreSQL** — database  
-- **Alembic** — database migrations  
-- **JWT (PyJWT)** — authentication tokens  
-- **bcrypt / passlib** — password hashing  
-- **Pydantic** — request/response validation  
-- **Docker / docker-compose** — local infrastructure (DB)
+
+| Layer        | Technology                      |
+|-------------|----------------------------------|
+| API         | FastAPI                          |
+| ORM         | SQLAlchemy 2.x                   |
+| Database    | PostgreSQL 16                    |
+| Migrations  | Alembic                          |
+| Auth        | JWT (PyJWT), bcrypt (passlib)    |
+| Validation  | Pydantic, email-validator        |
+| Runtime     | Docker, docker-compose           |
 
 ---
 
-## What Was Implemented ✅
+## Quick Start
 
-### 1. Authentication (Fully Implemented)
-A complete, production-grade authentication flow.
+### Using Docker
 
-#### Endpoints
-- `POST /auth/register`
-  - Registers a new user
-  - Hashes password using bcrypt
-  - Returns a JWT access token
-- `POST /auth/login`
-  - Verifies credentials
-  - Returns a JWT access token
-- `GET /me`
-  - Requires Bearer token
-  - Returns the authenticated user’s profile
+```bash
+# Start PostgreSQL and API
+docker-compose up -d
 
-#### Security Decisions
-- Passwords are **never stored in plaintext**
-- JWT includes:
-  - `sub` (user_id)
-  - `iat` (issued at)
-  - `exp` (expiration)
-- Secrets (`JWT_SECRET`, `DATABASE_URL`, etc.) are loaded from **environment variables**
-- Refresh tokens were intentionally not implemented to keep scope minimal
+# Run database migrations (from project root)
+docker-compose exec api bash -c "cd /app/backend && alembic upgrade head"
 
----
+# API is available at http://localhost:8000
+```
 
-### 2. Database & Models
-- PostgreSQL database with Alembic migrations
-- `users` table:
-  - `id`, `email` (unique)
-  - `password_hash`
-  - `display_name`
-  - `created_at`, `updated_at`
-- `notes` table already exists in the schema
-- SQLAlchemy relationships between `User` and `Note`
-- Explicit model registration to avoid mapper/relationship initialization issues
+### Local Development (without Docker)
+
+```bash
+# Create virtual environment
+python -m venv .venv
+source .venv/bin/activate   # or `.venv\Scripts\activate` on Windows
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Set environment variables
+export DATABASE_URL="postgresql+psycopg://notes:notes@localhost:5432/notes"
+export JWT_SECRET="your-secret-key"
+
+# Ensure PostgreSQL is running, then run migrations
+cd backend && alembic upgrade head && cd ..
+
+# Start the API
+uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
+```
 
 ---
 
-### 3. Architecture & Code Organization
-Clear separation of concerns:
-- `api/routes` — HTTP endpoints
-- `api/deps` — shared dependencies (DB, auth)
-- `core/security` — hashing & JWT logic
-- `models` — SQLAlchemy ORM models
-- `schemas` — Pydantic schemas
+## Project Structure
 
-The structure is designed to scale cleanly into authorization rules, sharing, and additional features.
-
----
-
-### 4. Manual End-to-End Verification
-All authentication flows were verified manually using `curl`:
-- Register → token returned
-- Login → token returned
-- `/me` with token → `200 OK`
-- `/me` without token → `401 Unauthorized`
-
----
-
-## What Was NOT Implemented ⏳
-
-Due to time constraints, the following planned features were **not completed**, although the groundwork is in place.
-
-### 1. Notes CRUD API
-Planned but not implemented:
-- `POST /notes`
-- `GET /notes`
-- `GET /notes/{id}`
-- `PATCH /notes/{id}`
-- `DELETE /notes/{id}`
-
-The database schema and ORM models already exist, so implementation would mainly involve:
-- Adding routers
-- Enforcing owner-only access
-- Writing tests
+```
+interview-project/
+├── backend/
+│   ├── alembic/              # Database migrations
+│   │   └── versions/
+│   ├── app/
+│   │   ├── api/
+│   │   │   ├── deps.py       # Shared dependencies (DB session, auth)
+│   │   │   └── routes/
+│   │   │       ├── auth.py   # Register, login
+│   │   │       └── users.py  # /me
+│   │   ├── core/
+│   │   │   ├── config.py     # Settings from env
+│   │   │   └── security.py   # Password hashing, JWT
+│   │   ├── db/               # SQLAlchemy base, session
+│   │   ├── models/           # User, Note
+│   │   ├── schemas/          # Pydantic request/response
+│   │   └── main.py           # FastAPI app
+│   ├── alembic.ini
+│   └── db.py                 # Legacy DB helper
+├── docker-compose.yml
+├── Dockerfile
+└── requirements.txt
+```
 
 ---
 
-### 2. Authorization Rules for Notes
-Not yet implemented:
-- Owner-only access to notes
-- Returning `404` instead of `403` to avoid resource enumeration
-- Note sharing logic (future stage)
+## API Endpoints
+
+### Public
+
+| Method | Path             | Description                    |
+|--------|------------------|--------------------------------|
+| GET    | `/`              | Status check                   |
+| GET    | `/health`        | Health check                   |
+| GET    | `/ping`          | Ping (returns `{"ping":"pong"}`) |
+| POST   | `/auth/register` | Register new user, returns JWT |
+| POST   | `/auth/login`    | Login, returns JWT             |
+
+### Protected (requires `Authorization: Bearer <token>`)
+
+| Method | Path   | Description                  |
+|--------|--------|------------------------------|
+| GET    | `/me`  | Current user profile         |
 
 ---
 
-### 3. Automated Tests
-- No automated test suite was added
-- Focus was placed on:
-  - Correct DB schema
-  - Correct authentication behavior
-  - Manual end-to-end verification
+## Authentication
 
-Tests were planned as the next step.
+### Register
+
+```bash
+curl -X POST http://localhost:8000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","password":"password123","display_name":"Alice"}'
+```
+
+Response: `{"access_token":"eyJ...","token_type":"bearer"}`
+
+### Login
+
+```bash
+curl -X POST http://localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","password":"password123"}'
+```
+
+### Access protected route
+
+```bash
+curl -X GET http://localhost:8000/me \
+  -H "Authorization: Bearer <your-token>"
+```
+
+---
+
+## Environment Variables
+
+| Variable      | Required | Default                           | Description                    |
+|---------------|----------|-----------------------------------|--------------------------------|
+| `DATABASE_URL`| Yes      | —                                 | PostgreSQL connection string   |
+| `JWT_SECRET`  | Yes      | —                                 | Secret for signing JWT tokens  |
+| `JWT_ALG`     | No       | `HS256`                           | JWT algorithm                  |
+| `JWT_EXPIRES_MIN` | No   | `60`                              | Token expiry in minutes        |
+
+**Docker Compose** sets `DATABASE_URL` and `JWT_SECRET` for the `api` service. For production, override `JWT_SECRET` and use a secure value.
+
+---
+
+## Database Schema
+
+### `users`
+
+| Column         | Type        | Description             |
+|----------------|-------------|-------------------------|
+| id             | SERIAL      | Primary key             |
+| email          | VARCHAR(320)| Unique, indexed         |
+| password_hash  | VARCHAR(255)| bcrypt hash             |
+| display_name   | VARCHAR(120)|                         |
+| created_at     | TIMESTAMPTZ |                         |
+| updated_at     | TIMESTAMPTZ |                         |
+
+### `notes`
+
+| Column    | Type        | Description              |
+|-----------|-------------|--------------------------|
+| id        | SERIAL      | Primary key              |
+| owner_id  | INT         | FK → users.id (CASCADE)  |
+| title     | VARCHAR(200)|                          |
+| content   | TEXT        |                          |
+| pinned    | BOOLEAN     | Default: false           |
+| created_at| TIMESTAMPTZ |                          |
+| updated_at| TIMESTAMPTZ |                          |
+
+The `notes` table and ORM model exist, but **Notes CRUD endpoints are not yet implemented**.
+
+---
+
+## Security
+
+- Passwords hashed with **bcrypt** via passlib
+- JWT payload: `sub` (user id), `iat`, `exp`
+- Secrets loaded from environment variables
+- No refresh tokens (scope kept minimal)
+
+---
+
+## What’s Not Implemented
+
+| Feature                  | Status                                              |
+|--------------------------|-----------------------------------------------------|
+| Notes CRUD API           | Schema ready; endpoints planned                     |
+| Owner-only access rules  | Not implemented                                     |
+| Automated tests          | Manual verification only                            |
+| Note sharing             | Future scope                                        |
 
 ---
 
 ## Design Rationale
-Given the limited time, priority was given to:
-1. **Security correctness**
-2. **Clean architecture**
-3. **Clear extension points**
 
-Rather than implementing partial or fragile CRUD logic, the goal was to deliver a **solid authentication foundation** that future features can safely build upon.
+Priorities for this project:
 
----
+1. **Security** — Correct auth, no plaintext passwords
+2. **Architecture** — Clear separation (routes, deps, models, schemas)
+3. **Extensibility** — Ready for notes CRUD, sharing, and tests
 
-## Next Steps (If More Time Were Available)
-1. Implement owner-only Notes CRUD
-2. Add automated tests for Auth and Notes
-3. Introduce sharing and permission rules
-4. Add pagination and filtering for notes
-
----
-
-## Summary
-This project delivers:
-- A **fully working authentication system**
-- A **clean, extensible backend architecture**
-- A **ready database schema** for notes management
-
-The remaining work is additive and can be implemented without refactoring existing code.
+The authentication layer is complete and designed so future features can be added without refactoring.
