@@ -3,7 +3,10 @@ uvicorn[standard]
 psycopg[binary]
 SQLAlchemy>=2.0
 alembic>=1.1
-psycopg[binary]
-passlib
+passlib[bcrypt]
+bcrypt<4.1
 PyJWT
+python-json-logger
 email-validator
+pytest
+httpx
