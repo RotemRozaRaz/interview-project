@@ -41,7 +41,16 @@ def list_notes(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    stmt = select(Note).where(Note.owner_id == current_user.id)
+    from backend.app.models.note_share import NoteShare
+
+    stmt = select(Note).where(
+        or_(
+            Note.owner_id == current_user.id,
+            Note.id.in_(
+                select(NoteShare.note_id).where(NoteShare.shared_with_id == current_user.id)
+            ),
+        )
+    )
 
     if q:
         pattern = f"%{q}%"

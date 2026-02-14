@@ -35,7 +35,7 @@ def create_tag(
         )
 
     db.refresh(tag)
-    logger.info("tag created", extra={"tag_id": tag.id, "name": tag.name})
+    logger.info("tag created", extra={"tag_id": tag.id, "tag_name": tag.name})
     return tag
 
 
