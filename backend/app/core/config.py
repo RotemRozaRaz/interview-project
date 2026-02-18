@@ -8,6 +8,7 @@ class Settings(BaseModel):
     JWT_SECRET: str
     JWT_ALG: str = "HS256"
     JWT_EXPIRES_MIN: int = 60
+    LOG_LEVEL: str = "INFO"
 
 def get_settings() -> Settings:
     return Settings(
@@ -15,4 +16,5 @@ def get_settings() -> Settings:
         JWT_SECRET=os.environ["JWT_SECRET"],
         JWT_ALG=os.getenv("JWT_ALG", "HS256"),
         JWT_EXPIRES_MIN=int(os.getenv("JWT_EXPIRES_MIN", "60")),
+        LOG_LEVEL=os.getenv("LOG_LEVEL", "INFO"),
     )

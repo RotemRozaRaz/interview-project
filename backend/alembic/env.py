@@ -6,7 +6,14 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from app.db.base import Base
+import sys
+from pathlib import Path
+
+# Ensure the project root (/app) is on sys.path so that
+# "backend.app..." imports used by models resolve correctly.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from backend.app.db.base import Base
 
 
 # Alembic Config object
